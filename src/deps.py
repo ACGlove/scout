@@ -48,12 +48,16 @@ class OpenAIClient:
         self.model_name = get_env('MODEL')
 
     async def chat(self, messages:list[dict], tools:list[dict] = [], on_delta = None) -> dict:
-        stream = (await self.client.chat.completions.create(      #流式输出是分片返回的
-            model=self.model_name,
-            messages=messages,
-            tools=tools,
-            stream=True
-        ))
+        try:
+            stream = await self.client.chat.completions.create(      #流式输出是分片返回的
+                model=self.model_name,
+                messages=messages,
+                tools=tools,
+                stream=True
+            )
+        except Exception as e:
+            logger.error('大模型发送请求失败:%s',e)
+            raise e
         return await assemble(stream,on_delta)
            
 

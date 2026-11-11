@@ -16,7 +16,7 @@ class MemoryProtocol(Protocol):
 class ToolCall(Protocol):
     id:str
     name:str
-    argument:str
+    arguments:str
 
 class OpenaiConverter(Protocol):
     def convert(self,aimsg:ChatCompletionMessage) -> list[ToolCall]: ...
@@ -49,11 +49,27 @@ class AgentStateProtocol(Protocol):
     def load_history(self) -> list[dict]:...
     
 
+class ArgsCheckerProtocol(Protocol):
+    tools:list[BaseTool]
+    hooks:HookManagerProtocol
+    def check_tool_name(self,tool_calls:list[ToolCall],
+                        tool_messages:list[dict]
+                        ) -> None:...
+
+    def check_tool_accept(self,tool_calls:list[ToolCall],
+                        tool_messages:list[dict]
+                        ) -> None:...
+    
+    def check_tool_args(self,tool_calls:list[ToolCall],
+                        tool_messages:list[dict],
+                        ) -> None:...
 
 
+class TokenCounterProtocol(Protocol):
+    
+    def count_messages(self,messages) -> int:...
 
-
-
+    def count_text(self,text) -> int:...
 
 
 

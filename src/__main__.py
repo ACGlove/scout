@@ -22,7 +22,8 @@ import asyncio
 from .tool.plugins_loader import PluginsLoader
 from .agent.agent import Agent
 from .agent.plugins_manager import ToolManager
-from .agent.tool_executor import ToolExecutor
+from .agent.executor.tool_executor import ToolExecutor
+from .agent.executor.check import ArgsChecker
 from .memory.memory import Memory
 from .agent.config_context import ConfigContext
 from .hooks.hook_manager import HookManager
@@ -31,23 +32,32 @@ from .cli.cli_manager import CliManager
 from .deps import OpenAIClient
 from .memory.history_state import AgentState
 from .agent.converter import OpenaiConverter
+from .memory.token_counter import TokenCounter
+
 
 async def build_agent(mcp_loader):
     config_context=ConfigContext()
     converter = OpenaiConverter()
+    token_counter = TokenCounter()
     LLM = OpenAIClient()
-    memory=Memory(max_token = 60000,
-                  model = LLM
+    memory=Memory(max_token = 50000,
+                  model = LLM,
+                  token_counter = token_counter
     )
     plugins_loader=PluginsLoader()
     hooks = HookManager()
     hooks.register()
-
     tool_manager=ToolManager(plugins_loader = plugins_loader,
                              mcp_loader = mcp_loader)
-    executor=ToolExecutor(tools = await tool_manager.get_tools(),   #get_tools 里要 await mcp 的 load_tools,所以它也是协程
+    tools = await tool_manager.get_tools()
+    checker = ArgsChecker(
+        tools = tools,
+        hooks = hooks
+    )
+    executor=ToolExecutor(tools = tools,   #get_tools 里要 await mcp 的 load_tools,所以它也是协程
                           config = config_context,
-                          hooks = hooks
+                          hooks = hooks,
+                          checker = checker
                           )
     agent=Agent(
         model = LLM,
@@ -60,7 +70,6 @@ async def build_agent(mcp_loader):
 
 async def main():          #定义在模块层,测试才能 import 进来;写在 if __name__ 里面就永远测不到
     mcp_loader = McpLoader()
-    
     try:                       #必须放在 try/finally 里:mcp 子进程没关掉时 asyncio.run 收尾会一直等,异常信息也不会打印出来
         await mcp_loader.setup()
         agentstate = AgentState()

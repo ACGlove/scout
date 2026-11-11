@@ -6,7 +6,7 @@ from typing import Optional
 class ToolCall(BaseModel):
     id:str
     name:str
-    argument:str
+    arguments:str
 
 class OpenaiConverter:
     def convert(self,aimsg:ChatCompletionMessage):
@@ -19,7 +19,7 @@ class OpenaiConverter:
                 ToolCall(
                     id = tool_call.id,
                     name = tool_call.function.name,
-                    argument = tool_call.function.arguments
+                    arguments = tool_call.function.arguments
                 )
             )
         return my_tool_calls

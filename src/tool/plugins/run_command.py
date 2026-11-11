@@ -12,13 +12,13 @@ class RunCommandSchema(BaseModel):
 
 @tool(args_schema = RunCommandSchema,max_retry = 3)
 def run_command(root:str,command:str):
-    '''命令行工具,当你写完代码后需要调用此工具跑通代码验证是否会报错,或者自动化测试代码时调用'''
-
+    '''命令行工具,当你写完代码后需要调用此工具跑通代码验证是否会报错,或者自动化测试代码时调用,还可以用于创建文件,读取文件路径'''
     logger.warning('正在执行run_command工具,执行命令:%s',command)
     allowed_command = [                          #命令白名单
         'python','python3','pip','pip3',
         'pytest','git','dir','ls','cat',
-        'echo','type','find','grep','date'
+        'echo','type','find','grep','date',
+        'pwd'
                 ]
     accept = False
     for cmd in allowed_command:

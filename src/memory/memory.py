@@ -1,50 +1,19 @@
 import logging
 logger = logging.getLogger(__name__)
-import tiktoken
 import json
-from ..protocol import LLMProvider
+from ..protocol import LLMProvider,TokenCounterProtocol
 import copy
+
 class Memory:
-    def __init__(self,max_token,model:LLMProvider):
+    def __init__(self,max_token,model:LLMProvider,token_counter:TokenCounterProtocol):
         self.messages = []
         self.max_token = max_token
         self.model = model
+        self.token_counter = token_counter
         
-    def count_token(self):
-            enc = tiktoken.get_encoding('o200k_base')   #分词器:将字符串切分成模型认识的最小单位:token
-            total_token = 0
-            token_pre = 4     #每条消息里都会隐式添加一些特殊符号
-            for msg in self.messages:
-                total_token += token_pre  #每条消息的固定开销
-                total_token += len(enc.encode(msg.get('role','')))  #计算role的token
-                total_token += len(enc.encode(str(msg.get('content',''))))
-                if 'tool_calls' in msg:
-                    total_token += len(enc.encode(json.dumps(msg['tool_calls'],ensure_ascii=False)))    
-                if 'tool_call_id' in msg:
-                    total_token += len(enc.encode(str(msg['tool_call_id'])))
-            total_token += 2 #对话结尾的固定开销
-            logger.info('此轮对话消耗token：%s',total_token)
-            return total_token
-    
-    def count_tool_token(self,tool_messages):
-        enc = tiktoken.get_encoding('o200k_base')   #分词器:将字符串切分成模型认识的最小单位:token
-        total_token = 0
-        token_pre = 4     #每条消息里都会隐式添加一些特殊符号
-        for msg in tool_messages:
-            total_token += token_pre  #每条消息的固定开销
-            total_token += len(enc.encode(msg.get('role','')))  #计算role的token
-            total_token += len(enc.encode(str(msg.get('content',''))))
-            if 'tool_calls' in msg:
-                total_token += len(enc.encode(json.dumps(msg['tool_calls'],ensure_ascii=False)))    
-            if 'tool_call_id' in msg:
-                total_token += len(enc.encode(str(msg['tool_call_id'])))
-        total_token += 2 #对话结尾的固定开销
-        logger.warning('此轮工具调用消耗token：%s',total_token)
-        return total_token
-
+   
     def check_messages(self):  #用集合,每个tool_call都有对应的id，tool message会回传这个id
         tool_call_ids=[]
-        
         for message in reversed(self.messages):
             if message['role'] == 'assistant':     
                 if message.get('tool_calls'):
@@ -64,7 +33,8 @@ class Memory:
             for id in tool_call_ids:
                 self.messages.append({'role':'tool','tool_call_id':id,'content':'此工具未能成功调用,请重新调用'})
         
-            
+
+
     def add_system_msg(self,system = ''):
         self.messages.append({'role':'system','content':system})
 
@@ -72,22 +42,20 @@ class Memory:
         self.messages.append({'role':'user','content':user_input})
 
     def add_tool_msg(self,tool_messages:list[dict]):
+        token = self.token_counter.count_messages(self.messages)
         for message in tool_messages:
             if not message['content'] and message['content'] != '':
                 logger.warning('此工具返回值不合法,id:%s',message['tool_call_id'])
                 message['content'] = ''
+            if 'retry' in message and self.token_counter.count_messages(self.messages) <= self.max_token:   #不会触发压缩,删掉retry字段
+                del message['retry']
         self.messages += tool_messages
         self.check_messages()   #在添加完之后检查是否有未回传的tool消息
-        self.count_tool_token(tool_messages=tool_messages)
-
-        
 
     def add_ai_msg(self,ai_reply):   #直接传aimessage
         logger.info('正在填入ai消息')
         self.messages.append(ai_reply.model_dump())
         logger.info('填入成功')
-
-    
 
     async def split_memory(self):
         prompt = (
@@ -113,7 +81,7 @@ class Memory:
         
 
     async def get_messages(self,system):
-        token = self.count_token()
+        token = self.token_counter.count_messages(self.messages)
         split = False
         if token > self.max_token:
             split = True

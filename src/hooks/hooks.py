@@ -18,7 +18,7 @@ def retry_error(e:Exception,tool_call):
              logger.error('参数错误，重新传回给大模型')
              return {'role':'tool','tool_call_id':tool_call.id,'content':f'参数错误:{e},请更换参数传入或者换个策略','retry':tool_call.name}
         case _:
-            logger.error('工具调用错误,回传重试信息')
+            logger.error('工具调用错误,回传重试信息：%s',e)
             return {'role':'tool','tool_call_id':tool_call.id,'content':f'工具调用失败:{e},请重新调用工具尝试','retry':tool_call.name}
 
 

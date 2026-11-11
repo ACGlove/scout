@@ -1,45 +1,17 @@
 import logging
 logger = logging.getLogger(__name__)
-import json
 import inspect
-
 import asyncio
 from dataclasses import fields
-from ..tool.contract import BaseTool
-from ..protocol import HookManagerProtocol,ToolCall
+from ...tool.contract import BaseTool
+from ...protocol import HookManagerProtocol,ToolCall,ArgsCheckerProtocol
 
 class ToolExecutor:
-    def __init__(self,tools:list[BaseTool],config,hooks:HookManagerProtocol):
+    def __init__(self,tools:list[BaseTool],config,hooks:HookManagerProtocol,checker:ArgsCheckerProtocol):
         self.config = config
         self.hooks = hooks
         self.tools = tools
-        self.func_retry = {
-            tool.name:tool.max_retry for tool in self.tools  #记录工具名映射最大重试次数
-                }
-        self.error_retry = {
-            tool.name:0 for tool in self.tools
-        }
-        self.disabled_tools = []
-
-    def is_tool_accept_call(self,tool_call:ToolCall,tool_messages:list[dict]) -> bool:
-        tool_name = tool_call.name
-        if self.error_retry[tool_name] >= self.func_retry[tool_name]:
-            resp = self.hooks.trigger('retry_limit',tool_call)
-            tool_messages.append(resp)
-            self.disabled_tools.append(tool_name)
-            return False
-        return True
-
-    def get_tool_args(self,tool_call:ToolCall,tool_messages:list[dict]) -> dict|None:
-        raw = tool_call.argument or '{}'   #无参数的调用传空串或None,补成空字典
-        try:
-            tool_arg = json.loads(raw)  #dict
-            return tool_arg
-        except Exception as e:
-            self.error_retry[tool_call.name] += 1
-            resp = self.hooks.trigger('retry_error',e,tool_call)
-            tool_messages.append(resp)
-            return None          #用None当失败哨兵,因为{}是合法的无参数调用
+        self.checker = checker
 
     def get_config(self,func,tool_call:ToolCall,tool_args) -> dict:
         sig = inspect.signature(func)
@@ -50,35 +22,29 @@ class ToolExecutor:
                 tool_args[name] = value
                 logger.info('工具%s注入参数%s',tool_call.name,name)
         return tool_args
- 
     
-    
+    def check_tool_calls(self,tool_calls:list[ToolCall],
+                         tool_messages:list[dict],
+                         ) -> list[ToolCall]:
+        self.checker.check_tool_name(tool_calls,tool_messages)
+        self.checker.check_tool_accept(tool_calls,tool_messages)
+        self.checker.check_tool_args(tool_calls,tool_messages)
 
 #dict.values()返回视图[1,2],无法使用列表方法，字典的取值改变，视图跟着变
     async def execute(self,tool_calls:list[ToolCall]) -> list[dict]:
         tool_messages = []
+        self.check_tool_calls(tool_calls,tool_messages)
         name_func = {
             tool.name:tool.func for tool in self.tools
         }
-        
-        
         if not tool_calls:
             return []
         tasks = []                #存线程对象和相关信息,便于定位
         for tool_call in tool_calls:
+            tool_args = tool_call.arguments
             tool_id = tool_call.id
             tool_name = tool_call.name
-            func = name_func.get(tool_name,None)
-            
-            if func is None:
-                resp = self.hooks.trigger('tool_name_error',tool_call)
-                tool_messages.append(resp)
-                continue
-            if not self.is_tool_accept_call(tool_call,tool_messages):
-                continue
-            tool_args=self.get_tool_args(tool_call,tool_messages)
-            if tool_args is None:
-                continue            
+            func = name_func.get(tool_name)
             tool_args=self.get_config(func,tool_call,tool_args)       #注入工具敏感参数,例如root,apikey
             #把任务收集起来,to_thread会自己使用线程池,不用手动创建
             logger.warning('正在加入工具%s',tool_name)
@@ -92,25 +58,20 @@ class ToolExecutor:
         for (_,tool_call,_),res in zip(tasks,result):
             if isinstance(res,Exception):
                 resp = self.hooks.trigger('retry_error',res,tool_call)
-                self.error_retry[tool_call.name] += 1
+                self.checker.error_retry[tool_call.name] += 1
                 tool_messages.append(resp)
             else:
-                self.error_retry[tool_call.name] = 0   #成功一次就清零,偶发失败不该攒到上限
+                self.checker.error_retry[tool_call.name] = 0   #成功一次就清零,偶发失败不该攒到上限
                 tool_messages.append({'role':'tool','tool_call_id':tool_call.id,'content':res})
         return tool_messages
 
 
     def get_schema(self) -> list[dict]:
-        disabled=set(self.disabled_tools)    #避免反复加入禁用列表
+        disabled=set(self.checker.disabled_tools)    #避免反复加入禁用列表
         return [tool.json_schema for tool in self.tools if tool.name not in disabled]
-
-
 
 
 #如果用线程池的submit和result执行拿到任务会有以下问题:
 #通过for循环拿结果的时候是按顺序拿的,如果第一个卡了10秒就得等10秒才能拿到后面的结果
 #如果用await协程,就会优先拿到先返回的结果,最后总耗时还是10秒,但是短耗时操作已经先处理了
 #协程的gather是监听器,谁返回结果了就拿谁的结果
-
-
-
