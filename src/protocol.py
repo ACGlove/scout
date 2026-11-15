@@ -52,18 +52,9 @@ class AgentStateProtocol(Protocol):
 class ArgsCheckerProtocol(Protocol):
     tools:list[BaseTool]
     hooks:HookManagerProtocol
-    def check_tool_name(self,tool_calls:list[ToolCall],
-                        tool_messages:list[dict]
-                        ) -> None:...
-
-    def check_tool_accept(self,tool_calls:list[ToolCall],
-                        tool_messages:list[dict]
-                        ) -> None:...
-    
-    def check_tool_args(self,tool_calls:list[ToolCall],
+    def check_tool_calls(self,tool_calls:list[ToolCall],
                         tool_messages:list[dict],
-                        ) -> None:...
-
+                        ) -> list[ToolCall]:...
 
 class TokenCounterProtocol(Protocol):
     
@@ -73,7 +64,11 @@ class TokenCounterProtocol(Protocol):
 
 
 
+class RetryManagerProtocol(Protocol):
+    def add_retry_name(self,name:str):...
+
+    def retry_clear(self):...
 
 
-
-
+class ContextBuilederProtocol(Protocol):
+    async def build_context(self,messages,system) -> list[dict]:...

@@ -1,12 +1,23 @@
 import logging
 logger = logging.getLogger(__name__)
 import json
+import os
+from pathlib import Path
 import tiktoken
+
+#tiktoken 首次使用 o200k_base 会联网下载 BPE 文件,缓存名是下载地址的 sha1;没缓存又没网时会卡在内核 connect 上约 2 分钟
+#仓库自带这份缓存(assets/tiktoken),离线可用;如果外部已设置 TIKTOKEN_CACHE_DIR,以外部为准
+_CACHE_DIR = Path(__file__).resolve().parents[2] / "assets" / "tiktoken"
+_BPE_FILE = "fb374d419588a4632f3f557e76b4b70aebbca790"
+os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(_CACHE_DIR))
 
 
 
 class TokenCounter:
     def __init__(self):
+        cache = Path(os.environ["TIKTOKEN_CACHE_DIR"])
+        if not (cache / _BPE_FILE).is_file():   #不提前拦就会退化成"联网下载->卡住2分钟",报错比卡住好
+            raise RuntimeError(f"缺少分词器缓存:请把 {_BPE_FILE} 放到 {cache}/ 下(仓库自带:assets/tiktoken/)")
         self.enc = tiktoken.get_encoding('o200k_base')   #分词器:将字符串切分成模型认识的最小单位:token
 
     def count_messages(self,messages):

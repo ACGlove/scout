@@ -1,6 +1,5 @@
 from openai.types.chat import ChatCompletionMessage
 from pydantic import BaseModel
-from typing import Optional
 
 #都是必填的,除非设置默认值
 class ToolCall(BaseModel):
@@ -9,7 +8,7 @@ class ToolCall(BaseModel):
     arguments:str
 
 class OpenaiConverter:
-    def convert(self,aimsg:ChatCompletionMessage):
+    def convert(self,aimsg:ChatCompletionMessage) -> list[ToolCall]:
         if not aimsg.tool_calls:
             return []
         my_tool_calls = []

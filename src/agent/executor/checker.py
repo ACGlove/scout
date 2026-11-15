@@ -1,30 +1,25 @@
 import json
 from src.protocol import ToolCall
 from src.tool.contract import BaseTool
-from ...protocol import HookManagerProtocol
+from ...protocol import HookManagerProtocol,RetryManagerProtocol
 
 
 class ArgsChecker:
-    def __init__(self,tools:BaseTool,hooks:HookManagerProtocol):
+    def __init__(self,tools:list[BaseTool],hooks:HookManagerProtocol,retry_manager:RetryManagerProtocol):
+        self.retry_manager = retry_manager
         self.tools = tools
         self.hooks = hooks
-        self.name_func = {
-                    tool.name:tool.func for tool in self.tools
-                }
-        self.func_retry = {
-            tool.name:tool.max_retry for tool in self.tools  #记录工具名映射最大重试次数
-                }
-        self.error_retry = {
-            tool.name:0 for tool in self.tools
+        self.tools_dict = {
+            tool.name:tool for tool in tools
         }
-        self.disabled_tools = []
+        
 
     def check_tool_name(self,tool_calls:list[ToolCall],
                         tool_messages:list[dict]) -> None:
          for tool_call in reversed(tool_calls):
             tool_name = tool_call.name
-            func = self.name_func.get(tool_name,None)
-            if func is None:
+            tool = self.tools_dict.get(tool_name,None)
+            if tool is None:
                 resp = self.hooks.trigger('tool_name_error',tool_call)
                 tool_messages.append(resp)
                 tool_calls.remove(tool_call)     #过滤掉没用的tool_call
@@ -35,10 +30,9 @@ class ArgsChecker:
                                ) -> None:
         for tool_call in reversed(tool_calls):
             tool_name = tool_call.name
-            if self.error_retry[tool_name] >= self.func_retry[tool_name]:
+            if tool_name in self.retry_manager.get_disabled_tools():
                 resp = self.hooks.trigger('retry_limit',tool_call)
                 tool_messages.append(resp)
-                self.disabled_tools.append(tool_name)
                 tool_calls.remove(tool_call)
                
     
@@ -50,10 +44,17 @@ class ArgsChecker:
             try:
                 tool_call.arguments = json.loads(raw)  #dict
             except Exception as e:
-                self.error_retry[tool_call.name] += 1
+                self.retry_manager.add_retry_name(tool_call.name)
                 resp = self.hooks.trigger('retry_error',e,tool_call)
                 tool_messages.append(resp)
-                tool_calls.remove(tool_call)          
+                tool_calls.remove(tool_call)
+
+    def check_tool_calls(self,tool_calls:list[ToolCall],
+                            tool_messages:list[dict],
+                            ) -> list[ToolCall]:      #对外只暴露这一个接口
+        self.check_tool_name(tool_calls,tool_messages)
+        self.check_tool_accept(tool_calls,tool_messages)
+        self.check_tool_args(tool_calls,tool_messages)   
 
 
 #bug:边遍历列表边删元素:for...remove

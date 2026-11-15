@@ -1,11 +1,12 @@
 import logging
 logger = logging.getLogger(__name__)
-from ..protocol import MemoryProtocol,ToolExecutorProtocol,LLMProvider,OpenaiConverter
+from ..protocol import ToolExecutorProtocol,LLMProvider,OpenaiConverter,ContextBuilederProtocol,MemoryProtocol
 from .prompt import PROMMPT
 class Agent:
-    def __init__(self,model:LLMProvider,memory:MemoryProtocol,executor:ToolExecutorProtocol,converter:OpenaiConverter,max_step = 25):
+    def __init__(self,model:LLMProvider,context_builder:ContextBuilederProtocol,executor:ToolExecutorProtocol,converter:OpenaiConverter,memory:MemoryProtocol,max_step = 25):
         self.max_step = max_step
         self.memory = memory
+        self.context_builder = context_builder
         self.executor = executor
         self.model = model
         self.converter = converter
@@ -18,7 +19,7 @@ class Agent:
             logger.info('正在发送请求')
             #to_thread 只负责"在别的线程里调用"，函数在这里被提前执行就等于没用:必须传函数本身+参数
             aimsg = await self.model.chat(                                          #函数,参数,必须传函数本身+参数,不能传协程对象,否则会报错
-                messages = await self.memory.get_messages(system),                  #动态拼接,防止角色定位丢失
+                messages = await self.context_builder.build_context(system),                  #动态拼接,防止角色定位丢失
                 tools = self.executor.get_schema(),
                 on_delta = True               #开启流式打印
             )   

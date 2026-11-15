@@ -2,11 +2,8 @@ import logging
 logger=logging.getLogger(__name__)
 
 
-from ..tool.contract import BaseTool
+from .contract import BaseTool
 from ..protocol import PluginsLoaderProtocol,McpLoaderProtocol
-
-
-
 
 
 class ToolManager:
@@ -22,29 +19,3 @@ class ToolManager:
         return wrap_tools
 
     
-
-    def get_name_func(self):
-        return {
-            tool.name:tool.func for tool in self.tools
-        }
-
-    
-
-    
-
-
-    
-        
-        
-
-
-
-
-
-
-
-
-
-
-
-

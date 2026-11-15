@@ -21,9 +21,9 @@ for name, lv in LEVELS.items():
 import asyncio
 from .tool.plugins_loader import PluginsLoader
 from .agent.agent import Agent
-from .agent.plugins_manager import ToolManager
+from .tool.plugins_manager import ToolManager
 from .agent.executor.tool_executor import ToolExecutor
-from .agent.executor.check import ArgsChecker
+from .agent.executor.checker import ArgsChecker
 from .memory.memory import Memory
 from .agent.config_context import ConfigContext
 from .hooks.hook_manager import HookManager
@@ -33,45 +33,95 @@ from .deps import OpenAIClient
 from .memory.history_state import AgentState
 from .agent.converter import OpenaiConverter
 from .memory.token_counter import TokenCounter
+from .agent.executor.retry_manager import RetryManager
+from .memory.context_builder import ContextBuilder
+
+def build_LLM():
+    LLM = OpenAIClient()
+    return LLM
+
+async def build_tools(mcp_loader):
+    plugins_loader=PluginsLoader()
+    tool_manager=ToolManager(plugins_loader = plugins_loader,
+                            mcp_loader = mcp_loader)
+    await mcp_loader.setup()
+    tools = await tool_manager.get_tools()
+    return tools
+
+def build_memory():
+    token_counter = TokenCounter()
+    memory=Memory(
+            token_counter = token_counter
+        )
+    return memory
+
+
+def build_context_builder(LLM,retry_manager,memory):
+    token_counter = TokenCounter()
+    context_builder = ContextBuilder(
+            memory = memory,
+            model = LLM,
+            retry_manager = retry_manager,
+            token_counter = token_counter,
+            max_token = 50000
+        )
+    return context_builder
+
+def build_execuotr(tools,retry_manager):
+    config_context=ConfigContext()
+    hooks = HookManager()
+    hooks.register()
+    
+    checker = ArgsChecker(
+            tools = tools,
+            hooks = hooks,
+            retry_manager = retry_manager
+        )
+    executor = ToolExecutor(tools = tools,   #get_tools 里要 await mcp 的 load_tools,所以它也是协程
+                        config = config_context,
+                        hooks = hooks,
+                        checker = checker,
+                        retry_manager =retry_manager
+                        )
+    return executor
+
+def build_converter():
+    converter = OpenaiConverter()
+    return converter
+    
 
 
 async def build_agent(mcp_loader):
-    config_context=ConfigContext()
-    converter = OpenaiConverter()
-    token_counter = TokenCounter()
-    LLM = OpenAIClient()
-    memory=Memory(max_token = 50000,
-                  model = LLM,
-                  token_counter = token_counter
+    tools = await build_tools(mcp_loader)
+    retry_manager = RetryManager(
+        tools = tools
     )
-    plugins_loader=PluginsLoader()
-    hooks = HookManager()
-    hooks.register()
-    tool_manager=ToolManager(plugins_loader = plugins_loader,
-                             mcp_loader = mcp_loader)
-    tools = await tool_manager.get_tools()
-    checker = ArgsChecker(
+    memory = build_memory()
+    LLM = build_LLM()
+    context_builder = build_context_builder(
+        LLM = LLM,
+        retry_manager = retry_manager,
+        memory = memory
+    )
+    executor = build_execuotr(
         tools = tools,
-        hooks = hooks
+        retry_manager = retry_manager
     )
-    executor=ToolExecutor(tools = tools,   #get_tools 里要 await mcp 的 load_tools,所以它也是协程
-                          config = config_context,
-                          hooks = hooks,
-                          checker = checker
-                          )
+    
     agent=Agent(
         model = LLM,
-        memory = memory,
+        context_builder = context_builder,
         executor = executor,
-        converter = converter
+        converter = build_converter(),
+        memory = memory
     )
     return agent
+
 
 
 async def main():          #定义在模块层,测试才能 import 进来;写在 if __name__ 里面就永远测不到
     mcp_loader = McpLoader()
     try:                       #必须放在 try/finally 里:mcp 子进程没关掉时 asyncio.run 收尾会一直等,异常信息也不会打印出来
-        await mcp_loader.setup()
         agentstate = AgentState()
         agent = await build_agent(mcp_loader)
         cli_manager = CliManager(agent,agentstate)

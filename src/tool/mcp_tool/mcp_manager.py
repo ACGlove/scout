@@ -66,9 +66,9 @@ class McpLoader:
                 },
             }
                 name = tool.name
-                func = session.call_tool       #签名是 call_tool(name, arguments:dict),由 executor 传两个位置参数
-                async def get_func(tool_name,kwargs:dict):
-                    result = await func(tool_name,kwargs)
+                func = session.call_tool       #签名是 call_tool(name, arguments:dict)
+                async def get_func(tool_name=name,_func=func,**kwargs):   #默认参数在定义时绑定,否则闭包拿到的都是循环最后一份
+                    result = await _func(tool_name,kwargs)
                     return "\n".join(b.text for b in result.content if b.type == "text")            
                 mcp_tools.append(BaseTool(
                         name = name,

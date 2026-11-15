@@ -6,9 +6,6 @@ class Hook:
 
 
 
-
-
-
 def hook_register(name):
     def wrapper(func):
         return Hook(func = func,name = name)
