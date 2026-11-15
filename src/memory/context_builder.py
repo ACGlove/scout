@@ -31,7 +31,7 @@ class ContextBuilder:
                 messages = messages + split_message   
             )).content
             history = f'对话历史摘要:{res}'
-            messages = [self.messages[0]] + [{'role':'assistant','content':history}] + ([messages[-1]] if messages[-1]['role'] == 'user' else [])
+            messages = [messages[0]] + [{'role':'assistant','content':history}] + ([messages[-1]] if messages[-1]['role'] == 'user' else [])
             logger.warning('压缩后的摘要：%s',[message['role'] for message in messages])
 
     async def build_context(self,system:str) -> list[dict]:
@@ -39,7 +39,6 @@ class ContextBuilder:
          if self.token_counter.count_messages(messages) > self.max_token:
             brief = await self.split_memory(messages)    #摘要
             retry_message = self.retry_manager.insert_messages()
-            self.retry_manager.retry_clear()    #清空重试消息
             keep_message = ([messages[-1]] if messages[-1]['role'] == 'user' else []) 
             final_messages = [{'role':'system','content':system + '\n' + retry_message}] + [{'role':'assistant','content':brief}] + keep_message
             return final_messages
@@ -49,4 +48,4 @@ class ContextBuilder:
               return messages
 
 
-         
+        
