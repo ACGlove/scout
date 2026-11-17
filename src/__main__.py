@@ -49,9 +49,11 @@ async def build_tools(mcp_loader):
     return tools
 
 def build_memory():
+    agentstate = AgentState()
     token_counter = TokenCounter()
     memory=Memory(
-            token_counter = token_counter
+            token_counter = token_counter,
+            agentstate = agentstate
         )
     return memory
 
@@ -122,9 +124,8 @@ async def build_agent(mcp_loader):
 async def main():          #定义在模块层,测试才能 import 进来;写在 if __name__ 里面就永远测不到
     mcp_loader = McpLoader()
     try:                       #必须放在 try/finally 里:mcp 子进程没关掉时 asyncio.run 收尾会一直等,异常信息也不会打印出来
-        agentstate = AgentState()
         agent = await build_agent(mcp_loader)
-        cli_manager = CliManager(agent,agentstate)
+        cli_manager = CliManager(agent)
         await cli_manager.run_task()
     finally:
         await mcp_loader.stack.aclose()  #关闭mcp服务

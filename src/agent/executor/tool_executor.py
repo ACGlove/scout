@@ -37,7 +37,6 @@ class ToolExecutor:
         tasks = []                #存线程对象和相关信息,便于定位
         for tool_call in tool_calls:
             tool_args = tool_call.arguments
-            tool_id = tool_call.id
             tool_name = tool_call.name
             func = name_func.get(tool_name)
             tool_args=self.get_config(func,tool_call,tool_args)       #注入工具敏感参数,例如root,apikey

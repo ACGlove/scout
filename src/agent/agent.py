@@ -14,7 +14,9 @@ class Agent:
         
 
     async def __call__(self,query,system):
-        self.memory.add_user_msg(user_input=query)
+        resp = self.memory.add_user_msg(user_input = query)
+        if resp:   #判断有没有回滚
+            return None
         for i in range(self.max_step):
             logger.info('正在发送请求')
             #to_thread 只负责"在别的线程里调用"，函数在这里被提前执行就等于没用:必须传函数本身+参数

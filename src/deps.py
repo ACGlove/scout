@@ -9,13 +9,19 @@ from openai.types.chat.chat_completion_message_tool_call import ChatCompletionMe
 async def assemble(stream,on_delta):
     content = []
     calls = {}   #收集tool_calls
+    reasoning_content = []
     async for chunk in stream:
         if chunk.choices:                       #收尾空块要跳过,有些流式输出的最后会发一个空的choices=[]过来,此时choices[0]会报错
             delta = chunk.choices[0].delta
             if delta.content:
                 content.append(delta.content)
+            r_content = getattr(delta,'reasoning_content',None)
+            if r_content:
+                reasoning_content.append(r_content)
             if on_delta and delta.content:     #流式打印的开关
                 print(delta.content, end='', flush=True)
+            if on_delta and r_content:
+                print(r_content, end='', flush=True)
             for part in delta.tool_calls or {}:
                 #index 表示“这个分片属于哪个工具调用”，而不是“第几个分片”。流式分片是交错到达的，并非“工具 A 全部发完，再发工具 B
                 #setdefault相当于如果part.index的键存在,slot=calls[part.index],不存在就calls[part.index]={'id':'', 'name':'', 'arguments':''}
@@ -34,8 +40,9 @@ async def assemble(stream,on_delta):
     return ChatCompletionMessage(
         role = 'assistant',
         content = ''.join(content) or None,   #None是json里的null,官方强制要求发起tool_calls时content字段必须是null,如果传''可能会报400错误
-        tool_calls=tool_calls or None
-    )
+        tool_calls=tool_calls or None,
+        reasoning_content = ''.join(reasoning_content) or None
+        )
 
 class OpenAIClient:
     def __init__(self):

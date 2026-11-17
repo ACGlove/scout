@@ -43,7 +43,7 @@ class ArgsChecker:
             raw = tool_call.arguments or '{}'   #无参数的调用传空串或None,补成空字典
             try:
                 tool_call.arguments = json.loads(raw)  #dict
-            except Exception as e:
+            except Exception as e:    #noqa: BLE001
                 self.retry_manager.add_retry_name(tool_call.name)
                 resp = self.hooks.trigger('retry_error',e,tool_call)
                 tool_messages.append(resp)

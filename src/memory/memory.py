@@ -1,13 +1,14 @@
 import logging
 logger = logging.getLogger(__name__)
-import json
-from ..protocol import TokenCounterProtocol
+from ..protocol import AgentStateProtocol, TokenCounterProtocol
 import copy
 
 class Memory:
-    def __init__(self,token_counter:TokenCounterProtocol):
+    def __init__(self,token_counter:TokenCounterProtocol,agentstate:AgentStateProtocol|None=None):
+        #agentstate 传 None 时只做内存中的对话,不落历史(单元测试和临时会话用)
         self.messages = []
         self.token_counter = token_counter 
+        self.agentstate = agentstate
    
     def check_messages(self):  #用集合,每个tool_call都有对应的id，tool message会回传这个id
         tool_call_ids=[]
@@ -34,8 +35,19 @@ class Memory:
 
     def add_system_msg(self,system = ''):
         self.messages.append({'role':'system','content':system})
+        if self.agentstate is not None:
+            self.agentstate.save_history(self.messages)
+        logger.warning('初始保存了%s',self.messages)
 
-    def add_user_msg(self,user_input:str):
+    def add_user_msg(self,user_input:str) -> bool:
+        if user_input == 'roleback':
+            if len(self.messages) > 1 and self.agentstate is not None:
+                self.messages = self.agentstate.load_history()
+                logger.warning('此时列表状态%s',[message['role'] for message in self.messages])
+                return True    #不把回滚消息添加到记忆列表
+            else:
+                print('无法回溯')
+        logger.warning('保存了%s',[message['role'] for message in self.messages])
         self.messages.append({'role':'user','content':user_input})
 
     def add_tool_msg(self,tool_messages:list[dict]):
@@ -50,8 +62,9 @@ class Memory:
     def add_ai_msg(self,ai_reply):   #直接传aimessage
         logger.info('正在填入ai消息')
         self.messages.append(ai_reply.model_dump())
-        logger.info('填入成功')
-
+        if not ai_reply.tool_calls and self.agentstate is not None:
+            self.agentstate.save_history(self.messages)
+      
 
     def get_messages(self):
         messages = copy.deepcopy(self.messages)  #这里如果用copy()或者self.messages[:]，只是复制了外层列表,里面的字典对象还是同一个,后续修改会影响到原来的对象,所以要用deepcopy
