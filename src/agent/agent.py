@@ -1,7 +1,7 @@
 import logging
 logger = logging.getLogger(__name__)
 from ..protocol import ToolExecutorProtocol,LLMProvider,OpenaiConverter,ContextBuilederProtocol,MemoryProtocol
-from .prompt import PROMMPT
+
 class Agent:
     def __init__(self,model:LLMProvider,context_builder:ContextBuilederProtocol,executor:ToolExecutorProtocol,converter:OpenaiConverter,memory:MemoryProtocol,max_step = 25):
         self.max_step = max_step
@@ -10,8 +10,6 @@ class Agent:
         self.executor = executor
         self.model = model
         self.converter = converter
-        self.memory.add_system_msg(PROMMPT)
-        
 
     async def __call__(self,query,system):
         resp = self.memory.add_user_msg(user_input = query)

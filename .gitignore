@@ -33,3 +33,6 @@ dist/
 
 # ===== virtualenv =====
 .venv/
+
+# ===== 本地实验目录(不上传) =====
+fastapi_pra/

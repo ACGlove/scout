@@ -32,13 +32,6 @@ class Memory:
                 self.messages.append({'role':'tool','tool_call_id':id,'content':'此工具未能成功调用,请重新调用'})
         
 
-
-    def add_system_msg(self,system = ''):
-        self.messages.append({'role':'system','content':system})
-        if self.agentstate is not None:
-            self.agentstate.save_history(self.messages)
-        logger.warning('初始保存了%s',self.messages)
-
     def add_user_msg(self,user_input:str) -> bool:
         if user_input == 'roleback':
             if len(self.messages) > 1 and self.agentstate is not None:
@@ -65,11 +58,12 @@ class Memory:
         if not ai_reply.tool_calls and self.agentstate is not None:
             self.agentstate.save_history(self.messages)
       
-
+    
     def get_messages(self):
-        messages = copy.deepcopy(self.messages)  #这里如果用copy()或者self.messages[:]，只是复制了外层列表,里面的字典对象还是同一个,后续修改会影响到原来的对象,所以要用deepcopy
-        logger.warning('传入的列表格式:%s',[message['role'] for message in messages])
-        return messages
+        return self.messages
+
+    def change_messages(self,messages:list[dict]):
+        self.messages = messages
 
 #RecursionError: maximum recursion depth exceeded
 #我的压缩记忆方法和add_user_msg方法相互调用,造成栈溢出

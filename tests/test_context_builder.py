@@ -20,7 +20,6 @@ class FakeModel:
 @pytest.mark.asyncio
 async def test_no_split_messages_return():
     memory = Memory(token_counter)
-    memory.add_system_msg('test1')
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
 
@@ -34,13 +33,11 @@ async def test_no_split_messages_return():
     resp = await context_builder.build_context('拼接消息')
     assert len(resp) == 3
     assert '拼接消息' in resp[0]['content']
-    assert memory.messages == [{'role':'system','content':'test1'},
-                               {'role':'user','content':'hello'},
+    assert memory.messages == [{'role':'user','content':'hello'},
                                {'role':'assistant','content':'sssd'}]   #原消息列表不变
 @pytest.mark.asyncio
 async def test_split_messages_return():
     memory = Memory(token_counter)
-    memory.add_system_msg('test1')
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
 
@@ -52,7 +49,7 @@ async def test_split_messages_return():
             max_token = 0,
             retry_manager = retry_manager
         )
-    result = await context_builder.build_context('')
+    result = await context_builder.build_context('hhhh')
     assert len(result) == 2      #只保留摘要和system消息
     assert result[-1]['role'] == 'assistant'
     assert '以下工具需要重新调用' in result[0]['content']   #重试消息拼接进system消息
@@ -60,7 +57,6 @@ async def test_split_messages_return():
 @pytest.mark.asyncio
 async def test_after_split_keep_user_message():
     memory = Memory(token_counter)
-    memory.add_system_msg('test1')
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
     memory.add_user_msg('ddd')
@@ -71,7 +67,7 @@ async def test_after_split_keep_user_message():
                 max_token = 0,
                 retry_manager = retry_manager
             )
-    result = await context_builder.build_context('')
+    result = await context_builder.build_context('hhh')
     assert len(result) == 3
     assert result[-1]['role'] == 'user'
     assert result[-1]['content'] == 'ddd'
