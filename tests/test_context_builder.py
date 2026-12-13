@@ -1,15 +1,19 @@
-import pytest
 from types import SimpleNamespace
-from src.memory.context_builder import ContextBuilder
-from src.memory.memory import Memory
+
+import pytest
+
 from src.agent.executor.retry_manager import RetryManager
+from src.memory.context_builder import ContextBuilder
+from src.memory.history_state import AgentState
+from src.memory.memory import Memory
 from src.memory.token_counter import TokenCounter
 from src.tool.plugins_loader import PluginsLoader
+
 plugins_loader = PluginsLoader()
 token_counter = TokenCounter()
 
 retry_manager = RetryManager(plugins_loader.load_plugins())
-
+agentstate = AgentState()
 
 
 class FakeModel:
@@ -19,7 +23,7 @@ class FakeModel:
         return SimpleNamespace(content = 'history')
 @pytest.mark.asyncio
 async def test_no_split_messages_return():
-    memory = Memory(token_counter)
+    memory = Memory(token_counter,agentstate)
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
 
@@ -37,7 +41,7 @@ async def test_no_split_messages_return():
                                {'role':'assistant','content':'sssd'}]   #原消息列表不变
 @pytest.mark.asyncio
 async def test_split_messages_return():
-    memory = Memory(token_counter)
+    memory = Memory(token_counter,agentstate)
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
 
@@ -50,13 +54,13 @@ async def test_split_messages_return():
             retry_manager = retry_manager
         )
     result = await context_builder.build_context('hhhh')
-    assert len(result) == 2      #只保留摘要和system消息
-    assert result[-1]['role'] == 'assistant'
+    assert len(result) == 3      #保留摘要和system消息和用户最近的消息
+    assert result[-1]['role'] == 'user'   #最后一条是用户消息
     assert '以下工具需要重新调用' in result[0]['content']   #重试消息拼接进system消息
 
 @pytest.mark.asyncio
 async def test_after_split_keep_user_message():
-    memory = Memory(token_counter)
+    memory = Memory(token_counter,agentstate)
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
     memory.add_user_msg('ddd')

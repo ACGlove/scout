@@ -1,7 +1,10 @@
 import logging
+
 logger = logging.getLogger(__name__)
+
+
 from ..protocol import AgentStateProtocol, TokenCounterProtocol
-import copy
+
 
 class Memory:
     def __init__(self,token_counter:TokenCounterProtocol,agentstate:AgentStateProtocol|None=None):
@@ -22,7 +25,7 @@ class Memory:
                     break
         if tool_call_ids:
             for message in reversed(self.messages):
-                if message['role'] == 'tool':
+                if message['role'] == 'tool':  # noqa: SIM102
                     if message['tool_call_id'] in tool_call_ids:
                         tool_call_ids.remove(message['tool_call_id'])
                 if message['role'] == 'assistant':
@@ -41,10 +44,12 @@ class Memory:
             else:
                 print('无法回溯')
         logger.warning('保存了%s',[message['role'] for message in self.messages])
+        self.agentstate.save_history(self.messages)
         self.messages.append({'role':'user','content':user_input})
+        return False   #没有回滚,继续执行下面的代码
+        
 
     def add_tool_msg(self,tool_messages:list[dict]):
-        token = self.token_counter.count_messages(self.messages)
         for message in tool_messages:
             if not message['content'] and message['content'] != '':
                 logger.warning('此工具返回值不合法,id:%s',message['tool_call_id'])
@@ -54,9 +59,9 @@ class Memory:
 
     def add_ai_msg(self,ai_reply):   #直接传aimessage
         logger.info('正在填入ai消息')
-        self.messages.append(ai_reply.model_dump())
-        if not ai_reply.tool_calls and self.agentstate is not None:
-            self.agentstate.save_history(self.messages)
+        self.messages.append(ai_reply.model_dump())   
+        # if not ai_reply.tool_calls and self.agentstate is not None:
+        #     self.agentstate.save_history(self.messages)
       
     
     def get_messages(self):

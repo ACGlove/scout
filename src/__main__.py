@@ -1,4 +1,5 @@
-import logging          #配置在业务import之前，不然导入文件时运行的代码没法记录日志
+import logging  #配置在业务import之前，不然导入文件时运行的代码没法记录日志
+
 logging.basicConfig(
                     format='%(asctime)s %(levelname)s %(name)s: %(message)s',     #分别为时间，级别,名字，信息
                     filename='src/record.log',
@@ -19,22 +20,23 @@ for name, lv in LEVELS.items():
     logging.getLogger(name).setLevel(lv)
 
 import asyncio
-from .tool.plugins_loader import PluginsLoader
+
 from .agent.agent import Agent
-from .tool.plugins_manager import ToolManager
-from .agent.executor.tool_executor import ToolExecutor
-from .agent.executor.checker import ArgsChecker
-from .memory.memory import Memory
 from .agent.config_context import ConfigContext
-from .hooks.hook_manager import HookManager
-from .tool.mcp_tool.mcp_manager import McpLoader
-from .cli.cli_manager import CliManager
-from .deps import OpenAIClient
-from .memory.history_state import AgentState
 from .agent.converter import OpenaiConverter
-from .memory.token_counter import TokenCounter
+from .agent.executor.checker import ArgsChecker
 from .agent.executor.retry_manager import RetryManager
+from .agent.executor.tool_executor import ToolExecutor
+from .deps import OpenAIClient
+from .hooks.hook_manager import HookManager
 from .memory.context_builder import ContextBuilder
+from .memory.history_state import AgentState
+from .memory.memory import Memory
+from .memory.token_counter import TokenCounter
+from .tool.mcp_tool.mcp_manager import McpLoader
+from .tool.plugins_loader import PluginsLoader
+from .tool.plugins_manager import ToolManager
+
 
 def build_LLM():
     LLM = OpenAIClient()
@@ -125,8 +127,7 @@ async def main():          #定义在模块层,测试才能 import 进来;写在
     mcp_loader = McpLoader()
     try:                       #必须放在 try/finally 里:mcp 子进程没关掉时 asyncio.run 收尾会一直等,异常信息也不会打印出来
         agent = await build_agent(mcp_loader)
-        cli_manager = CliManager(agent)
-        await cli_manager.run_task()
+        await agent()
     finally:
         await mcp_loader.stack.aclose()  #关闭mcp服务
 
