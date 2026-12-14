@@ -1,8 +1,10 @@
 import logging
+
 logger = logging.getLogger(__name__)
 import json
 import os
 from pathlib import Path
+
 import tiktoken
 
 #tiktoken 首次使用 o200k_base 会联网下载 BPE 文件,缓存名是下载地址的 sha1;没缓存又没网时会卡在内核 connect 上约 2 分钟

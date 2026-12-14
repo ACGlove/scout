@@ -43,11 +43,7 @@ class LLMProvider(Protocol):
     model_name:str
     async def chat(self, messages:list[dict],tools:list[dict],on_delta:Any) -> Any:...
 
-class AgentStateProtocol(Protocol):
-    history:list
-    def save_history(self,messages:list[dict]) -> Any:...
-    def load_history(self) -> list[dict]:...
-    
+
 
 class ArgsCheckerProtocol(Protocol):
     tools:list[BaseTool]

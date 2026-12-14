@@ -3,15 +3,14 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-from ..protocol import AgentStateProtocol, TokenCounterProtocol
+from ..protocol import TokenCounterProtocol
 
 
 class Memory:
-    def __init__(self,token_counter:TokenCounterProtocol,agentstate:AgentStateProtocol|None=None):
+    def __init__(self,token_counter:TokenCounterProtocol):
         #agentstate 传 None 时只做内存中的对话,不落历史(单元测试和临时会话用)
         self.messages = []
         self.token_counter = token_counter 
-        self.agentstate = agentstate
    
     def check_messages(self):  #用集合,每个tool_call都有对应的id，tool message会回传这个id
         tool_call_ids=[]
@@ -33,22 +32,29 @@ class Memory:
         if tool_call_ids:
             for id in tool_call_ids:
                 self.messages.append({'role':'tool','tool_call_id':id,'content':'此工具未能成功调用,请重新调用'})
-        
 
+    def rollback(self,messages:list[dict]):
+        have_usermsg = False
+        for i,message in enumerate(reversed(messages),start=1):
+            if message['role'] == 'user':
+                user_index = -i
+                have_usermsg = True
+                break
+        if have_usermsg:
+            self.change_messages(messages[0:user_index])
+        else:
+            print('无法回溯')
+            logging.warning('用户发起了无法回溯的请求')  # noqa: LOG015
+        
     def add_user_msg(self,user_input:str) -> bool:
-        if user_input == 'roleback':
-            if len(self.messages) > 1 and self.agentstate is not None:
-                self.messages = self.agentstate.load_history()
-                logger.warning('此时列表状态%s',[message['role'] for message in self.messages])
-                return True    #不把回滚消息添加到记忆列表
-            else:
-                print('无法回溯')
+        if user_input == 'rollback':
+            self.rollback(self.messages)
+            logger.warning('此时记忆列表形状为:%s',[message['role'] for message in self.messages])
+            return True
         logger.warning('保存了%s',[message['role'] for message in self.messages])
-        self.agentstate.save_history(self.messages)
         self.messages.append({'role':'user','content':user_input})
         return False   #没有回滚,继续执行下面的代码
         
-
     def add_tool_msg(self,tool_messages:list[dict]):
         for message in tool_messages:
             if not message['content'] and message['content'] != '':
@@ -60,8 +66,6 @@ class Memory:
     def add_ai_msg(self,ai_reply):   #直接传aimessage
         logger.info('正在填入ai消息')
         self.messages.append(ai_reply.model_dump())   
-        # if not ai_reply.tool_calls and self.agentstate is not None:
-        #     self.agentstate.save_history(self.messages)
       
     
     def get_messages(self):

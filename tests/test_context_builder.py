@@ -4,7 +4,6 @@ import pytest
 
 from src.agent.executor.retry_manager import RetryManager
 from src.memory.context_builder import ContextBuilder
-from src.memory.history_state import AgentState
 from src.memory.memory import Memory
 from src.memory.token_counter import TokenCounter
 from src.tool.plugins_loader import PluginsLoader
@@ -13,7 +12,6 @@ plugins_loader = PluginsLoader()
 token_counter = TokenCounter()
 
 retry_manager = RetryManager(plugins_loader.load_plugins())
-agentstate = AgentState()
 
 
 class FakeModel:
@@ -23,7 +21,7 @@ class FakeModel:
         return SimpleNamespace(content = 'history')
 @pytest.mark.asyncio
 async def test_no_split_messages_return():
-    memory = Memory(token_counter,agentstate)
+    memory = Memory(token_counter)
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
 
@@ -41,7 +39,7 @@ async def test_no_split_messages_return():
                                {'role':'assistant','content':'sssd'}]   #原消息列表不变
 @pytest.mark.asyncio
 async def test_split_messages_return():
-    memory = Memory(token_counter,agentstate)
+    memory = Memory(token_counter)
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
 
@@ -60,7 +58,7 @@ async def test_split_messages_return():
 
 @pytest.mark.asyncio
 async def test_after_split_keep_user_message():
-    memory = Memory(token_counter,agentstate)
+    memory = Memory(token_counter)
     memory.add_user_msg('hello')
     memory.messages.append({'role':'assistant','content':'sssd'})
     memory.add_user_msg('ddd')

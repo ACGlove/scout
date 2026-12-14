@@ -30,7 +30,6 @@ from .agent.executor.tool_executor import ToolExecutor
 from .deps import OpenAIClient
 from .hooks.hook_manager import HookManager
 from .memory.context_builder import ContextBuilder
-from .memory.history_state import AgentState
 from .memory.memory import Memory
 from .memory.token_counter import TokenCounter
 from .tool.mcp_tool.mcp_manager import McpLoader
@@ -51,11 +50,9 @@ async def build_tools(mcp_loader):
     return tools
 
 def build_memory():
-    agentstate = AgentState()
     token_counter = TokenCounter()
     memory=Memory(
-            token_counter = token_counter,
-            agentstate = agentstate
+            token_counter = token_counter
         )
     return memory
 
