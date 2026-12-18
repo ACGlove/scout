@@ -3,6 +3,7 @@ import logging
 logger = logging.getLogger(__name__)
 from prompt_toolkit import PromptSession
 
+from ..memory.sessionmanager import SessionManager
 from ..protocol import (
     ContextBuilederProtocol,
     LLMProvider,
@@ -29,12 +30,38 @@ class Agent:
         self.model = model
         self.converter = converter
         self.cli_session = PromptSession()
+        self.session_manager = SessionManager()
 
-    async def __call__(self):
-        system = await self.cli_session.prompt_async('请输入prompt--> ')
+    async def init_session(self,session_id:int) -> dict | None:
+        session = await self.session_manager.load_session(session_id)
+        if session:
+            self.memory.change_messages(session.get('messages'))
+            return session
+        else:
+            return False
+
+    async def user_input(self,session_id:int,system:str) -> bool | str:
+        user_input = await self.cli_session.prompt_async('请输入指令--> ')
+        if user_input == 'exit':
+            await self.session_manager.save_session(
+                session_id = session_id,
+                messages = self.memory.get_messages(),
+                prompt = system
+            )
+            return False
+        else:
+            return user_input
+
+
+    async def __call__(self,session_id:int):
+        session = await self.init_session(session_id)
+        if not session: #是新会话
+            system = await self.cli_session.prompt_async('请输入prompt--> ')
+        else:
+            system = session.get('system_prompt')
         while True:
-            user_input = await self.cli_session.prompt_async('请输入指令--> ')
-            if user_input == 'exit':
+            user_input = await self.user_input(session_id = session_id,system = system)
+            if not user_input:
                 break
             resp = self.memory.add_user_msg(user_input=user_input)
             if resp:  # 判断有没有回滚

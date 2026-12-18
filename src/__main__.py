@@ -2,7 +2,7 @@ import logging  #配置在业务import之前，不然导入文件时运行的代
 
 logging.basicConfig(
                     format='%(asctime)s %(levelname)s %(name)s: %(message)s',     #分别为时间，级别,名字，信息
-                    filename='src/record.log',
+                    filename='./record.log',
                     encoding='utf-8',
                     filemode='w')  #覆盖式
 logger = logging.getLogger(__name__)  #起名字，直接用文件名
@@ -122,9 +122,11 @@ async def build_agent(mcp_loader):
 
 async def main():          #定义在模块层,测试才能 import 进来;写在 if __name__ 里面就永远测不到
     mcp_loader = McpLoader()
+    
     try:                       #必须放在 try/finally 里:mcp 子进程没关掉时 asyncio.run 收尾会一直等,异常信息也不会打印出来
-        agent = await build_agent(mcp_loader)
-        await agent()
+        agent = await build_agent(mcp_loader)                
+        session_id = int(input('请输入session_id --> '))
+        await agent(session_id = session_id)
     finally:
         await mcp_loader.stack.aclose()  #关闭mcp服务
 
@@ -136,7 +138,7 @@ if __name__=='__main__':
     
     
 # task = asyncio.create_task(mcp_loader.setup())   #create_task创建了新的任务：启动mcp
-#但是外部资源的打开和关闭必须在同一个任务下,所以报了以下错误,且setup和build_agent必须串行等待
+#但是外部资源的打开和关闭必须在同一个任务下,所以报了以下错误,且setup和build_agent必须串行等待,build_agent(mcp_loader)不能用create_task,这样
 #RuntimeError: Attempted to exit cancel scope in a different task than it was entered in
 #await func()不算创建新任务,直接在当前协程执行
 # gather和create_task一定会创建新任务    
