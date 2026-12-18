@@ -1,5 +1,6 @@
-from src.agent.converter import ToolCall,OpenaiConverter
 from types import SimpleNamespace
+
+from src.agent.converter import OpenaiConverter, ToolCall
 
 
 def make_fake_tool_call(name:str,arguments:str):

@@ -1,6 +1,9 @@
 from dataclasses import dataclass
+
 from openai.types.chat import ChatCompletionMessage
+
 from src.tool.contract import BaseTool
+
 
 @dataclass(frozen=True)
 class FakeConfig:

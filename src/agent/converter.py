@@ -1,6 +1,7 @@
 from openai.types.chat import ChatCompletionMessage
 from pydantic import BaseModel
 
+
 #都是必填的,除非设置默认值
 class ToolCall(BaseModel):
     id:str

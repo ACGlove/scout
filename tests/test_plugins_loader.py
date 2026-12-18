@@ -1,7 +1,9 @@
-from src.tool.plugins_loader import PluginsLoader
-import textwrap
 import importlib.util
+import textwrap
+
 from src.tool import plugins_loader
+from src.tool.plugins_loader import PluginsLoader
+
 
 def test_loader_tools_success(tmp_path, monkeypatch):
     loader = PluginsLoader()

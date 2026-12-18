@@ -1,6 +1,9 @@
-from typing import Protocol,Any
-from .tool.contract import BaseTool
+from typing import Any, Protocol
+
 from openai.types.chat import ChatCompletionMessage
+
+from .tool.contract import BaseTool
+
 
 class MemoryProtocol(Protocol):
     messages:list[dict[str,Any]]

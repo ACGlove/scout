@@ -1,7 +1,14 @@
 import logging
+
 logger = logging.getLogger(__name__)
-from ..protocol import MemoryProtocol,LLMProvider,RetryManagerProtocol,TokenCounterProtocol
+from ..protocol import (
+    LLMProvider,
+    MemoryProtocol,
+    RetryManagerProtocol,
+    TokenCounterProtocol,
+)
 from .prompt import PROMMPT
+
 
 class ContextBuilder:
     def __init__(self,memory:MemoryProtocol,model:LLMProvider,retry_manager:RetryManagerProtocol,token_counter:TokenCounterProtocol,max_token:int):
@@ -44,8 +51,8 @@ class ContextBuilder:
                         keep_message = [message]   #保留用户消息,不保留ai和tool消息
             brief = await self.split_memory([message for message in messages if message is not keep_message[0]])    #摘要,去掉最近一条usermessage,避免重复用户输入,后续会保留user消息
             retry_message = self.retry_manager.insert_messages()
-            final_messages = [{'role':'system','content':self.rules + '\n' + system + '\n' + retry_message}] + [{'role':'assistant','content':brief}] + keep_message
-            self.memory.change_messages([{'role':'assistant','content':brief}] + keep_message)   #更新内存中的消息列表,避免重复压缩
+            final_messages = [{'role':'system','content':self.rules + '\n' + system}] + [{'role':'assistant','content':brief + '\n' + retry_message}] + keep_message
+            self.memory.change_messages([{'role':'assistant','content':brief + '\n' + retry_message}] + keep_message)   #更新内存中的消息列表,避免重复压缩
             return final_messages
          else:
               messages = [{'role':'system','content':self.rules + '\n' + system}] + self.memory.get_messages()

@@ -54,7 +54,7 @@ async def test_split_messages_return():
     result = await context_builder.build_context('hhhh')
     assert len(result) == 3      #保留摘要和system消息和用户最近的消息
     assert result[-1]['role'] == 'user'   #最后一条是用户消息
-    assert '以下工具需要重新调用' in result[0]['content']   #重试消息拼接进system消息
+    assert '以下工具需要重新调用' in result[-2]['content']   #重试消息拼接进assistant消息,和摘要一起
 
 @pytest.mark.asyncio
 async def test_after_split_keep_user_message():

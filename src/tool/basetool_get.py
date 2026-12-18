@@ -1,6 +1,9 @@
-from pydantic import BaseModel
-from .contract import BaseTool
 from typing import Type
+
+from pydantic import BaseModel
+
+from .contract import BaseTool
+
 
 #ai写的，用于自动生成json_schema
 def _strip_titles(node):

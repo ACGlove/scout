@@ -1,9 +1,16 @@
 import logging
+
 logger = logging.getLogger(__name__)
 from openai import AsyncOpenAI
-from openai.types.chat import ChatCompletionMessage  #aimsg的类型,后面要用它的model_dump()方法
-from .config import get_env,get_env_int
-from openai.types.chat.chat_completion_message_tool_call import ChatCompletionMessageToolCall, Function
+from openai.types.chat import (
+    ChatCompletionMessage,  #aimsg的类型,后面要用它的model_dump()方法
+)
+from openai.types.chat.chat_completion_message_tool_call import (
+    ChatCompletionMessageToolCall,
+    Function,
+)
+
+from .config import get_env, get_env_int
 
 
 async def assemble(stream,on_delta):

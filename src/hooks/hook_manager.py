@@ -1,8 +1,11 @@
 import logging
+
 logger = logging.getLogger(__name__)
 import importlib
 import inspect
+
 from .hook_contract import Hook
+
 
 class HookManager:
     def __init__(self):

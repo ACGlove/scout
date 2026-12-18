@@ -33,11 +33,14 @@ class SessionManager:
         else:
             async with aiofiles.open(path,'r',encoding='utf-8') as f:
                 content = await f.read()
-            return json.loads(content)
+                session = json.loads(content)
+                if session.get('messages')[-1]['role'] == 'assistant' and session.get('messages')[-1].get('tool_calls'):
+                    session.get('messages').append({'role':'user','content':'对话中断了,继续执行未执行的工具'})
+                return session
 
     async def delete_session(self,session_id:int):
         path = self.dir_path / f'{session_id}.json'
         try:
             await aiofiles.os.remove(path)
-        except FileNotFoundError as e:
+        except FileNotFoundError:
             logger.warning('会话id不存在')

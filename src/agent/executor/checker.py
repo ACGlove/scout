@@ -1,7 +1,9 @@
 import json
+
 from src.protocol import ToolCall
 from src.tool.contract import BaseTool
-from ...protocol import HookManagerProtocol,RetryManagerProtocol
+
+from ...protocol import HookManagerProtocol, RetryManagerProtocol
 
 
 class ArgsChecker:

@@ -1,9 +1,10 @@
 import logging
+
 logger = logging.getLogger(__name__)
 
-from .hook_contract import hook_register
 import json
 
+from .hook_contract import hook_register
 
 #钩子机制的价值是解耦低频的、可变的策略点
 #钩子可以读状态（入参把当前状态传进去），但不应该直接改状态

@@ -1,6 +1,7 @@
 import logging
 
 logger = logging.getLogger(__name__)
+
 from prompt_toolkit import PromptSession
 
 from ..memory.sessionmanager import SessionManager
@@ -60,33 +61,46 @@ class Agent:
         else:
             system = session.get('system_prompt')
         while True:
-            user_input = await self.user_input(session_id = session_id,system = system)
-            if not user_input:
-                break
-            resp = self.memory.add_user_msg(user_input=user_input)
-            if resp:  # 判断有没有回滚
-                continue    #回滚就跳转到下一轮循环,不再执行下面的代码
-            for i in range(self.max_step):
-                logger.info("正在发送请求")
-                # to_thread 只负责"在别的线程里调用"，函数在这里被提前执行就等于没用:必须传函数本身+参数
-                aimsg = await self.model.chat(  # 函数,参数,必须传函数本身+参数,不能传协程对象,否则会报错
-                    messages=await self.context_builder.build_context(
-                        system
-                    ),  # 动态拼接,防止角色定位丢失
-                    tools=self.executor.get_schema(),
-                    on_delta=True,  # 开启流式打印
-                )
-                logger.info("请求成功")
-
-                self.memory.add_ai_msg(aimsg)
-                tool_messages = await self.executor.execute(
-                    tool_calls=self.converter.convert(aimsg)
-                )  # run里面传协程对象,必须加(),run会创建事件循环,结束后销毁,放在for循环里相当于反复创建和销毁,性能上有损失
-                self.memory.add_tool_msg(tool_messages)
-                if tool_messages:  # 工具消息
-                    continue
-                else:
+            try:
+                user_input = await self.user_input(session_id = session_id,system = system)
+                if not user_input:
                     break
+                resp = self.memory.add_user_msg(user_input=user_input)
+                if resp:  # 判断有没有回滚
+                    continue    #回滚就跳转到下一轮循环,不再执行下面的代码
+                for i in range(self.max_step):
+                    logger.info("正在发送请求")
+                    # to_thread 只负责"在别的线程里调用"，函数在这里被提前执行就等于没用:必须传函数本身+参数
+                    aimsg = await self.model.chat(  # 函数,参数,必须传函数本身+参数,不能传协程对象,否则会报错
+                        messages=await self.context_builder.build_context(
+                            system
+                        ),  # 动态拼接,防止角色定位丢失
+                        tools=self.executor.get_schema(),
+                        on_delta=True,  # 开启流式打印
+                    )
+                    logger.info("请求成功")
+                    self.memory.add_ai_msg(aimsg)
+                    tool_messages = await self.executor.execute(
+                        tool_calls=self.converter.convert(aimsg)
+                    )  # run里面传协程对象,必须加(),run会创建事件循环,结束后销毁,放在for循环里相当于反复创建和销毁,性能上有损失
+                    self.memory.add_tool_msg(tool_messages)
+                    if tool_messages:  # 工具消息
+                        continue
+                    else:
+                        await self.session_manager.save_session(
+                            session_id = session_id,
+                            messages = self.memory.get_messages(),
+                            prompt = system
+                        )
+                        break
+            except KeyboardInterrupt:
+                await self.session_manager.save_session(
+                    session_id = session_id,
+                    messages = self.memory.get_messages(),
+                    prompt = system
+                )
+                break
+
         
 
 
