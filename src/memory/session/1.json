@@ -1,0 +1,81 @@
+{
+  "session_id": 1,
+  "messages": [
+    {
+      "role": "user",
+      "content": "你怎么评价现在自研agent的前景,要不要直接套用现有agent项目二次开发"
+    },
+    {
+      "content": null,
+      "refusal": null,
+      "role": "assistant",
+      "annotations": null,
+      "audio": null,
+      "function_call": null,
+      "tool_calls": [
+        {
+          "id": "call_00_hEWPNAxbLRmZQaP9Nmo06201",
+          "function": {
+            "arguments": "{\"query\": \"2025 Agent 框架对比 LangGraph CrewAI AutoGen Dify 选型 自研还是二次开发\"}",
+            "name": "search"
+          },
+          "type": "function"
+        },
+        {
+          "id": "call_01_OjMin2ErZ8HSlQzprQRD3364",
+          "function": {
+            "arguments": "{\"query\": \"2025 open source agent framework production readiness comparison LangGraph vs OpenAI Agents SDK vs Claude Agent SDK\"}",
+            "name": "search"
+          },
+          "type": "function"
+        }
+      ],
+      "reasoning_content": "The user is asking a conceptual/architectural question in Chinese about self-developed agents vs. using existing open-source agent frameworks. This is not a coding task requiring file operations. I should give a thoughtful, practical evaluation as an agent development engineer.\n\nLet me consider whether to search the web. The question involves \"现在\" (now) — current state of agent frameworks. Could be useful to search for latest frameworks. But it's largely an opinion/architecture question. I think a good answer draws on experience. Maybe do a quick search to ground on current landscape (2025 frameworks: LangGraph, CrewAI, AutoGen/AG2, Dify, Coze, OpenAI Agents SDK, Claude Agent SDK, Agno, etc.). Let me do a search to be current.\n\nLet me search a couple of queries."
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_00_hEWPNAxbLRmZQaP9Nmo06201",
+      "content": "{\"ok\": false, \"error\": \"超时错误,错误信息为Request timed out after 10 seconds,请重新调用工具\", \"content\": null}"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_01_OjMin2ErZ8HSlQzprQRD3364",
+      "content": "{\"ok\": false, \"error\": \"超时错误,错误信息为Request timed out after 10 seconds,请重新调用工具\", \"content\": null}"
+    },
+    {
+      "content": null,
+      "refusal": null,
+      "role": "assistant",
+      "annotations": null,
+      "audio": null,
+      "function_call": null,
+      "tool_calls": [
+        {
+          "id": "call_00_3XjczjDbUWNrU8iELxoS5783",
+          "function": {
+            "arguments": "{\"query\": \"agent 框架选型 2025 自研 LangGraph Dify\"}",
+            "name": "search"
+          },
+          "type": "function"
+        }
+      ],
+      "reasoning_content": "Search timed out. Let me try once more, maybe a single simpler query. If it fails again, I'll answer from my own knowledge."
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_00_3XjczjDbUWNrU8iELxoS5783",
+      "content": "{\"ok\": false, \"error\": \"超时错误,错误信息为Request timed out after 10 seconds,请重新调用工具\", \"content\": null}"
+    },
+    {
+      "content": "我几次联网搜索都因超时失败了，所以下面只基于我的判断来谈；其中不依赖具体版本号细节，所以也不会因为版本变化而很快过时。\n\n---\n\n## 先给结论\n\n**大概率不需要自研一个“通用 agent”，但一定要自研一个“很薄的、自己的 agent loop + 自己的上下文/评测层”。**\n\n换句话说：这个问题里其实包含三个决定，而大多数人把它们混成了一个。\n\n| 层面 | 建议 | 理由 |\n|---|---|---|\n| **编排层（harness/loop）** | 优先使用库或轻框架，必要时写 300~1000 行自己的 | 这部分正被模型厂商持续接管，自己写的优势会随时间缩小 |\n| **上下文管理与工具层** | 自研，至少深度定制 | 这是你的领域知识、成本、延迟、效果差异所在 |\n| **评测与可观测** | 必须自研 | 没有任何现成框架能替你做，而且这是长期资产 |\n| **通用 agent 平台（Dify 那类）** | 不要自研 | 纯投入，已经有成熟开源方案，自研不产生差异 |\n\n---\n\n## 一、先明确什么是“自研”\n\n问“要不要自研”之前，得承认一个事实：**现在写 agent 的成本已经很低了**。一个能跑的最小 agent loop 就几百行——调模型、解析 tool call、执行、把结果写回消息、循环、控制步数与预算。半年内，几乎所有认真做 agent 的团队都会写出这一段，而且写得比框架里那版更贴合自己的业务。\n\n所以“自研”真正的含义在于**自己维护**，而不仅仅是自己编写。真正需要评估的是这三件事：\n\n1. 你愿不愿意长期跟进模型侧的新能力（prompt cache、结构化输出、原生 tool use、interleaved thinking、compaction 语义）；\n2. 你愿不愿意承担 sandbox、权限、并发、重试、幂等、断点续跑这些工程琐事；\n3. 你有没有能力做出评测集——**没有 eval 的自研 agent，只是随机变化。**\n\n如果 1、2、3 里你只能做到 1，那就别自研编排层。\n\n---\n\n## 二、现有项目的现状：不要只挑框架，要挑“抽象”的层级\n\n现有可供选择的方案大致分四档，主要看抽象层级，而不只是看框架名气：\n\n**① 低代码平台（Dify、Coze、n8n、FastGPT 等）**\n- 优点：POC 极快，非研发人员也能参与，工作流类需求（多步固定流程、简单 RAG + 调用）基本够用。\n- 缺点：**抽象泄漏**发生在你最需要控制的时候——上下文怎么裁剪、tool 并行怎么调度、失败怎么重试、成本怎么归账，都被平台的黑盒挡住了。\n- 我的评价：**适合做内部工具和验证需求，不适合承载核心产品**。要深度定制时，你会发现自己在跟平台对抗，而不是在解决问题。\n\n**② 重编排框架（LangGraph、LlamaIndex Workflows 这类）**\n- 优点：状态机、checkpointer 持久化、human-in-the-loop、流式、可恢复，这些很难自己做到可靠。\n- 缺点：API 面大、概念多、学习曲线长；你写的大半代码是在适配框架，而不是在解题；升级时容易踩坑。\n- 我的评价：**如果需求真是长流程、有状态、需要人审和断点续跑，它是合理的；如果只是“模型 + 几个工具 + 最多几轮循环”，用它是过度设计。**\n\n**③ 轻量 agent SDK（OpenAI Agents SDK、Claude Agent SDK、Google ADK 这类）**\n- 这是 2025 年之后最值得关注的一档。尤其是 **Claude Agent SDK 把 Claude Code 内部的 harness 直接暴露出来了**：subagent、自动 compaction、permission 模型、沙箱内的 bash 工具、todo 管理都由 SDK 提供。\n- 我的评价：**属于“套用”的最优解**，大量重复劳动已经由 SDK 实现。但代价是它有生态绑定意味，而且它的 loop 语义是它的，不一定与你的业务对齐。\n- 趋势判断：**模型越强、越 agentic，框架该做的事越少；模型厂商在往 harness 层下压。** 这意味着“自己做通用编排”的价值会持续缩小，而“在自己这层做 context 和 eval”的价值会持续保留。\n\n**④ 多 agent 角色协作框架（CrewAI、AutoGen/AG2 这类）**\n- 我的评价：**演示很吸引人，生产通常不合适**。多 agent 在这个阶段更适合用“单 agent + 多个 subagent 做隔离上下文”来实现；如果让 agent 之间互相聊天，会带来成倍的延迟、成本和不可控性。我见过太多团队卡在“让两个 agent 协商”上，直接退化成一个 agent 更好。\n\n---\n\n## 三、决策规则（可以直接套用）\n\n问下面这几个问题，看答案落点：\n\n- **你的问题是“流程固定、步骤清晰、需要人审” → 用工作流平台或 LangGraph 类。** 别自研。\n- **核心难点是“工具多、上下文长、要稳定低成本” → 薄框架 + 自研上下文层 + 自研 eval。**\n- **agent 本身就是你的产品（比如 agent 驱动 IDE、agent 驱动运维） → 值得自研 harness。** 因为 loop 语义、上下文策略、权限模型就是你的产品差异。\n- **数据不能出域、必须私有化、合规审计 → 自研或可控开源，但要付出代价，先算清运维成本。**\n- **你的团队里没有人能坚持三个月维护 eval → 不要自研。** 这是决定性的分界线。\n\n另外一条实用标准：**如果你预计需要在框架源码里改 3 个以上文件，就改成 fork；如果需要改 5 个以上，那说明这个框架的抽象不适合你，就应该换成库或自己写。**\n\n---\n\n## 四、我最推荐的路线：**分层套用，而不是二选一**\n\n```\n模型 API\n  └─ 薄 loop（自己写 / 轻 SDK）      ← 200~800 行，自己掌控\n      ├─ 工具层：MCP 协议对接，自建工具注册 + 权限 + 沙箱\n      ├─ 上下文层：自研（压缩策略、检索策略、prompt cache 复用）  ← 差异化在这里\n      ├─ 编排：仅在需要长流程/人审/恢复时才引入 LangGraph 类\n      ├─ 评测层：自研 eval harness + 回归集 + trace 回放      ← 资产在这里\n      └─ 可观测：OpenTelemetry 风格 trace，成本/步数/失败率打点\n```\n\n这个结构的好处：**除了编排层，其他都是“换框架也不会作废”的资产。** 这一点很关键——**别把工程资产押在会过时的东西上。**\n\n---\n\n## 五、自研 / 二次开发中常见的失败模式（按常见程度排序）\n\n1. **没有 eval 的迭代**。改 prompt 是凭感觉，效果涨跌靠运气，最后无法判断哪一版更好。\n2. **拿“跑通”当“做好”**。多步 agent 的成功率是相乘的：单步 95%、10 步就只有 60%。生产要的是端到端成功率，而单步 demo 很漂亮。\n3. **过度多 agent**。延迟、成本翻倍，调试难度指数级上升。\n4. **上下文管理偷懒**。把全部历史直接塞进去，导致成本爆炸、长会话后段质量急剧下降，prompt cache 命中率为零。\n5. **fork 之后的维护债务**。改了框架源码，上游升级就非常痛苦；如果一定要 fork，至少保留自己的 patch 边界，不要改散。\n6. **安全边界后置**。沙箱、权限、工具副作用（写文件、调外部 API、花钱）这些是必须项；不要在 demo 之后再补。\n7. **自己实现一个通用平台**。如果真是通用 agent 平台的成果，成本已经高于收益。\n\n---\n\n## 六、如果只能给 90 天计划\n\n- **第 1~2 周**：不要选框架。先做 20~50 条真实任务的 eval 集（含失败案例），并定义端到端成功率指标。\n- **第 3~4 周**：用最朴素的方式（一个模型循环 + function calling + 3~5 个工具）跑通，测出基线。\n- **第 5~8 周**：只做两件事——**工具稳定性**（重试、超时、幂等、权限）和**上下文策略**（裁剪、检索、缓存）。这里投入最多。\n- **第 9~12 周**：判定瓶颈。如果是长流程、状态、人审 → 引入 LangGraph 类；如果是 harness 工程量大 → 切到 Claude/OpenAI 的 agent SDK；两个都不是 → 继续自己维护薄 loop。\n- **全程**：trace 接入 + 成本归账。**没有这两项，你就不具备做决策的能力。**\n\n---\n\n## 一句话总结\n\n**除非 agent 本身是你的产品，否则不要自研编排层；但上下文层和评测层必须自研，因为那是唯一不会随着模型升级而贬值的资产。** 至于“直接套用现有项目二次开发”——**可以套，但要做分层套用，并且选轻量 SDK 而不是重框架；fork 次数用“需改源码文件数”来标定。** 现在大多数团队在这一问题上需要做的，其实是**拥抱模型厂商已经做好的 harness**，同时把省下来的时间全部投到 eval 和 context 上。",
+      "refusal": null,
+      "role": "assistant",
+      "annotations": null,
+      "audio": null,
+      "function_call": null,
+      "tool_calls": null,
+      "reasoning_content": "Search is unavailable. I'll answer from my own knowledge. No coding needed — just a thorough, opinionated answer.\n\nLet me structure a strong answer:\n\n1. 先给结论（TL;DR）\n2. 把\"自研\"和\"套用\"拆清楚——大多数人问错了问题。真正的分层：模型层 / 编排层（harness）/ 工具与上下文层 / 评测与可观测层。\n3. 关键判断依据：什么是会快速贬值的（commodity），什么是你的护城河。\n4. 现有框架/项目的分类与现状评价：\n   - 低代码平台类（Dify、Coze、n8n、FastGPT）：POC 快，深度定制受限，适合工作流型\n   - 代码编排类（LangGraph、AutoGen/AG2、CrewAI、Agno、LlamaIndex Workflows、OpenAI Agents SDK、Claude Agent SDK、Google ADK）\n   - 单点模式库/脚手架\n   - 现在最新趋势：模型厂自己做 harness（Claude Agent SDK 把 compaction/subagent/todo 这些都封了），框架的编排价值在被模型厂商吞掉。\n5. 判断矩阵 / 决策树：什么时候直接套、什么时候 fork、什么时候自研薄 harness。\n6. 我推荐的务实路径（\"分层套用\"）：尽量薄的一层自己写，编排用库不用框架，工具层 MCP，评测自建。\n7. 自研的真正成本不在于写代码，而在于长期维护 + 评测基建；二次开发的坑在于\"改源码\"、版本升级、抽象泄漏。\n8. 什么情况下必须自研（数据不能出域、超长会话、领域特有 context 管理、成本优化、需要极低延迟、agent 是核心产品）\n9. 反面提醒：别自研通用 agent 平台（Dify 类）—— 那是纯投入。\n10. 给一个具体的 90 天落地建议。\n\nI should keep it opinionated and concrete, with details like \"abstraction leak\" points: 上下文压缩/裁剪、工具并行调用、重试与幂等、HITL、断点续跑、成本归账、prompt cache 命中率、流式。\n\nLet me write it well but not insanely long. Use headers and some tables. Chinese response.\n\nLet me be concrete about framework facts I'm reasonably confident about:\n- LangGraph: 图/状态机，checkpointer 持久化、支持 HITL、流式，langgraph platform。代码量偏多，抽象比较重，学习曲线。1.0 版本出了。\n- AutoGen: 0.4 重写为事件驱动（autogen-agentchat / core），AG2 是社区 fork。\n- CrewAI: 角色协作抽象，上手快，纯 Python，偏 demo 友好。\n- OpenAI Agents SDK: 从 Swarm 演化，handoffs/guardrails/tracing，轻，但绑 OpenAI 生态（可换模型但不顺）。\n- Claude Agent SDK: 从 Claude Code 抽出来，带 bash 工具、subagent、自动 compaction、permission 模型——这是\"harness 产品化\"的信号。\n- Google ADK: A2A 协议那套。\n- Dify / Coze / n8n / FastGPT：低代码工作流平台。\n- 趋势：模型能力提升在吃掉编排逻辑（\"agentic 模型越强，框架越薄\"）。\n\nAlso mention 2025 常见事实: context engineering 是核心，编排框架的价值在下降，真正难的在 sandbox/权限/评测/数据。\n\nI'll write it."
+    }
+  ],
+  "system_prompt": "你是agent开发工程师"
+}

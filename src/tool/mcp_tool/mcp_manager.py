@@ -52,6 +52,7 @@ class McpLoader:
                 logger.error('此mcp服务端无工具能力')
                 continue
             self.session.append(session)       #多个会话压入一个stack
+            logger.warning('压入stack的会话:%s',self.session)
               
 
     async def load_tools(self) -> list[BaseTool]:
@@ -80,5 +81,8 @@ class McpLoader:
                         max_retry = 1
                     ))
         return mcp_tools
+
+    async def close_mcp(self):
+        await self.stack.aclose()
 
 

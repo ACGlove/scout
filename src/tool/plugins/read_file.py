@@ -4,6 +4,8 @@ logger = logging.getLogger(__name__)
 import json
 from pathlib import Path
 
+import aiofiles
+import aiofiles.os
 from pydantic import BaseModel, Field
 
 from ..basetool_get import tool
@@ -19,7 +21,7 @@ class Read_Tool_Schema(BaseModel):
 
 
 @tool(args_schema=Read_Tool_Schema,max_retry=2)
-def read_file(path:str,offset,encoding:str='utf-8',root=''):   #传工作区路径
+async def read_file(path:str,offset,encoding:str='utf-8',root=''):   #传工作区路径
     '''读取指定路径的文件内容,用于审查，优化代码，当文件行数超过200行时会触发截断，需要重新调用工具读取剩余内容'''
     logger.info('正在调用read_file工具')
     base=Path(root).resolve()
@@ -31,7 +33,7 @@ def read_file(path:str,offset,encoding:str='utf-8',root=''):   #传工作区路�
             'content':None,
             'error':'路径越界，重新生成已知路径'
         },ensure_ascii=False)
-    if not p.exists():
+    if not await aiofiles.os.path.exists(p):
         logger.warning('文件不存在,读取失败')
         return json.dumps({
             'ok':False,
@@ -40,9 +42,11 @@ def read_file(path:str,offset,encoding:str='utf-8',root=''):   #传工作区路�
         }, ensure_ascii=False)
     logger.info('正在读取文件%s',path)
     collected = []
-    with p.open('r',encoding=encoding,errors='replace') as f:
+    async with aiofiles.open(p,'r',encoding=encoding,errors='replace') as f:
         
-        for lineno, line in enumerate(f, start=1):     #从第一行开始读,lineno比len(collected)快一步,下一次读取从201开始
+        lineno = 0
+        async for line in f:     #从第一行开始读,lineno比len(collected)快一步,下一次读取从201开始
+            lineno += 1
             if lineno < offset:
                 continue
             if len(collected)>=200:   #在200时停下
